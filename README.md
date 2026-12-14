@@ -1,4 +1,4 @@
-# ShoddyPup 🤖
+# ShoddyPup (AlbertMicro Fork) 🤖
 
 A tiny, kid-proof ESP32 quadruped robot dog (forked from [AlbertMicro](https://github.com/thinking0things/AlbertMicro)) with a personality. It walks on four
 servo legs, shows expressive **RoboEyes** on an OLED display, and can flip into

@@ -8,7 +8,7 @@ USB Serial Monitor.
 
 | Assembled robot | 3D-printed parts |
 |---|---|
-| ![Assembled AlbertMicro robot](robot-assembled.png) | ![3D printable body parts](printed-parts.png) |
+| ![Assembled AlbertMicro robot](robot-assembled.png) | ![3D printable body parts](printed-parts.jpg) |
 
 ---
 

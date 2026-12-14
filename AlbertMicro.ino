@@ -33,9 +33,11 @@
 #define I2C_SDA       21
 #define I2C_SCL       22
 #define i2c_Address   0x3c
-#define SCREEN_WIDTH  128
-#define SCREEN_HEIGHT 64
-#define OLED_RESET    -1
+#define SCREEN_WIDTH         128
+#define SCREEN_HEIGHT        64
+#define OLED_RESET           -1
+#define OLED_CONTRAST_ACTIVE 255
+#define OLED_CONTRAST_DIM    24
 
 Adafruit_SH1106G display = Adafruit_SH1106G(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET, 400000, 400000);
 RoboEyes<Adafruit_SH1106G> roboEyes(display);
@@ -576,11 +578,18 @@ bool hasPendingCommand() {
 #define CENTER       90
 #define SERVOMIN     0
 #define SERVOMAX     180
+#define SERVO_HZ     50
+#define SERVO_MIN_US 500
+#define SERVO_MAX_US 2500
 #define DELAY_TIME   5
 #define SPEED_FACTOR 0.5f
 #define MAX_STEP     3
 #define MOVE_STEPS   35
 #define MAX_TRIM     30
+
+const unsigned long IDLE_SLEEP_MS = 180000UL;
+#define BATTERY_ADC_PIN -1
+const float BATTERY_LOW_V = 3.30f;
 
 const int SERVO_PINS[NUM_SERVOS] = {13, 14, 26, 27};
 
@@ -603,8 +612,11 @@ const float GAIT_RIGHT[NUM_SERVOS]    = {  1.5f,  1.5f,  0.3f,  0.3f };
 const float GAIT_SPIN_L[NUM_SERVOS]   = {  1.2f, -1.2f,  1.2f, -1.2f };
 const float GAIT_SPIN_R[NUM_SERVOS]   = { -1.2f,  1.2f, -1.2f,  1.2f };
 
-unsigned long currentMillis   = 0;
-unsigned long lastServoStepMs = 0;
+unsigned long currentMillis      = 0;
+unsigned long lastServoStepMs    = 0;
+unsigned long lastActivityMs     = 0;
+unsigned long lastBatteryCheckMs = 0;
+float         batteryVolts       = 0.0f;
 float currentPos[NUM_SERVOS], targetPos[NUM_SERVOS];
 int   lastPulse[NUM_SERVOS];
 int   lastWrittenDeg[NUM_SERVOS] = { -1, -1, -1, -1 };
@@ -709,11 +721,20 @@ void resetTuning() {
 void attachServos() {
   if (servosAttached) return;
   for (int i = 0; i < NUM_SERVOS; i++) {
-    servos[i].attach(SERVO_PINS[i]);
+    servos[i].setPeriodHertz(SERVO_HZ);
+    servos[i].attach(SERVO_PINS[i], SERVO_MIN_US, SERVO_MAX_US);
     lastWrittenDeg[i] = -1;
     writeServo(i, (float)lastPulse[i]);
+    delay(20);
   }
   servosAttached = true;
+}
+
+float readBatteryVolts() {
+  if (BATTERY_ADC_PIN < 0) return 0.0f;
+  uint32_t sumMv = 0;
+  for (int i = 0; i < 4; i++) sumMv += analogReadMilliVolts(BATTERY_ADC_PIN);
+  return ((float)sumMv / 4.0f) * 2.0f / 1000.0f;
 }
 
 void detachServos() {
@@ -895,6 +916,7 @@ void enterRest(bool interruptible = true) {
   detachServos();
   display.clearDisplay();
   display.display();
+  display.setContrast(OLED_CONTRAST_DIM);
   roboEyes.setIdleMode(OFF, 0, 0);
   roboEyes.setAutoblinker(ON, 4, 1);
   roboEyes.setMood(TIRED);
@@ -905,6 +927,7 @@ unsigned long infoRefreshTimer = 0;
 void enterInfo() {
   syncCurrentPos();
   if (!runSitSequence()) return;
+  display.setContrast(OLED_CONTRAST_ACTIVE);
   showInfoScreen();
   infoRefreshTimer = millis();
 }
@@ -927,6 +950,7 @@ void updateInfo() {
 
 // helper: restore eyes for motion modes
 void wakeEyes() {
+  display.setContrast(OLED_CONTRAST_ACTIVE);
   roboEyes.setIdleMode(ON, 2, 2);
   roboEyes.setAutoblinker(ON, 3, 2);
   roboEyes.setMood(DEFAULT);
@@ -988,6 +1012,13 @@ void sendStatus() {
   snprintf(line, sizeof(line), "Heap: %luB | Up: %lus",
            (unsigned long)ESP.getFreeHeap(), millis() / 1000UL);
   replyLine(line);
+
+  if (BATTERY_ADC_PIN >= 0) {
+    float v = readBatteryVolts();
+    int pct = constrain((int)lroundf((v - 3.30f) / (4.20f - 3.30f) * 100.0f), 0, 100);
+    snprintf(line, sizeof(line), "Bat: %.2fV (%d%%)", v, pct);
+    replyLine(line);
+  }
 }
 
 void sendHelp() {
@@ -1010,6 +1041,7 @@ void handleCommand(char* input) {
   if (len == 0) return;
 
   Serial.println(input);
+  lastActivityMs = millis();
 
   Mode prevMode = currentMode;
 
@@ -1109,6 +1141,7 @@ void setup() {
   Wire.setClock(400000);
   delay(250);
   display.begin(i2c_Address, true);
+  display.setContrast(OLED_CONTRAST_ACTIVE);
   roboEyes.begin(SCREEN_WIDTH, SCREEN_HEIGHT, 100);
   roboEyes.setAutoblinker(ON, 3, 2);
   roboEyes.setIdleMode(ON, 2, 2);
@@ -1117,8 +1150,10 @@ void setup() {
   initGamepad();
   loadTuning();
 
+  for (int t = 0; t < NUM_SERVOS; t++) ESP32PWM::allocateTimer(t);
   for (int i = 0; i < NUM_SERVOS; i++) {
-    servos[i].attach(SERVO_PINS[i]);
+    servos[i].setPeriodHertz(SERVO_HZ);
+    servos[i].attach(SERVO_PINS[i], SERVO_MIN_US, SERVO_MAX_US);
     currentPos[i] = targetPos[i] = lastPulse[i] = CENTER;
     writeServo(i, CENTER);
     delay(100);
@@ -1127,6 +1162,7 @@ void setup() {
 
   enterRest(false);
   startWiFi();
+  lastActivityMs = millis();
 
   Serial.println("Ready!");
 }
@@ -1180,6 +1216,24 @@ void loop() {
     if (millis() - lastWeatherUpdate > interval) {
       lastWeatherUpdate = millis();
       requestWeatherUpdate();
+    }
+  }
+
+  if (isGaitMode(currentMode)) {
+    lastActivityMs = millis();
+  } else if (currentMode == MODE_IDLE && (millis() - lastActivityMs >= IDLE_SLEEP_MS)) {
+    Serial.println("Idle timeout -> REST");
+    currentMode = MODE_REST;
+    enterRest();
+  }
+
+  if (BATTERY_ADC_PIN >= 0 && millis() - lastBatteryCheckMs >= 10000UL) {
+    lastBatteryCheckMs = millis();
+    batteryVolts = readBatteryVolts();
+    if (batteryVolts > 2.0f && batteryVolts < BATTERY_LOW_V && currentMode != MODE_REST) {
+      Serial.printf("Low battery (%.2fV) -> REST\n", batteryVolts);
+      currentMode = MODE_REST;
+      enterRest();
     }
   }
 

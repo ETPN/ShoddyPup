@@ -26,10 +26,11 @@ USB Serial Monitor.
 
 | Part | Notes |
 |---|---|
-| **ESP32 DevKit** (ESP-WROOM-32) | Classic ESP32 with Bluetooth Classic + BLE + WiFi |
-| **4× micro servos** (e.g. SG90) | One per leg, on GPIO `13, 14, 26, 27` |
-| **SH1106 128×64 OLED** (I²C) | Address `0x3C`, SDA = GPIO `21`, SCL = GPIO `22` |
-| Battery / 5 V supply | Servos draw current — power them separately from the ESP32 logic if you can |
+| **AITRIP ESP-WROOM-32** (38-pin DevKit) | Classic ESP32 with Bluetooth Classic + BLE + WiFi |
+| **4× Smraza SG90 9G** (metal-gear) | `4.8–6.0V`, `500–2500 µs` PWM, on GPIO `13, 14, 26, 27` |
+| **Hosyond 1.3" SH1106** 128×64 OLED (I²C) | Address `0x3C`, `3–5V`, SDA = GPIO `21`, SCL = GPIO `22` |
+| **YELUFT 3.7V 2000mAh 1S LiPo** + **TP4056 USB-C** | Requires a **5V boost converter (2A+, e.g. MT3608)** + switch + bulk cap |
+| **8BitDo Micro / 8BitDo 64** | Bluetooth gamepads paired 1-to-1 via `CONTROLLER_MAC` |
 | 3D-printed body, legs & feet | See the parts photo above |
 
 ### Wiring summary
@@ -44,9 +45,23 @@ Servo 0 -> GPIO 13   (front-left)
 Servo 1 -> GPIO 14   (front-right)
 Servo 2 -> GPIO 26   (back-left)
 Servo 3 -> GPIO 27   (back-right)
-Servo VCC -> 5V (external supply recommended)
+Servo VCC -> 5V (from 5V boost converter)
 Servo GND -> common GND with ESP32
 ```
+
+### Power wiring (1S LiPo + TP4056)
+
+```
+LiPo (+/-) -> TP4056 (B+/B-)
+TP4056 OUT+ -> Power Switch -> 5V Boost Converter (set to 5.0V–5.2V) -> ESP32 VIN & Servo VCC
+                                                                    (+ 470–1000 µF cap across 5V/GND)
+```
+
+> ⚠️ **Important power notes:**
+> - **Check JST 1.25mm polarity** on the YELUFT LiPo before soldering to TP4056 `B+/B-`.
+> - **Use a 5V boost converter** (do not feed raw 3.7V directly into ESP32 `VIN` or the 4.8–6.0V Smraza SG90s, or the ESP32 will brown out under load).
+> - **Turn the power switch OFF while charging** via TP4056 USB-C (TP4056 does not support load sharing).
+> - The firmware automatically enters `REST` (detaching servos and dimming the OLED) after **3 minutes idle**. Optionally wire two `100 kΩ` resistors from `BAT+` to `GPIO 34` and `GND` and set `BATTERY_ADC_PIN 34` in `AlbertMicro.ino` for low-battery auto-`REST` at `3.30V`.
 
 > ⚠️ On a classic ESP-WROOM-32, **do not** use GPIO `8/9` (internal flash) or `1/3` (USB Serial).
 

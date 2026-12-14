@@ -1,0 +1,9 @@
+# Local secrets (WiFi credentials, optional coordinates)
+secrets.h
+
+# Build / IDE artifacts
+build/
+.pio/
+.vscode/
+*.bin
+*.elf

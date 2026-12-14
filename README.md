@@ -1,10 +1,10 @@
 # AlbertMicro 🤖
 
-A tiny ESP32-S3 powered quadruped robot with a personality. It walks on four
+A tiny ESP32 powered quadruped robot with a personality. It walks on four
 servo legs, shows expressive **RoboEyes** on an OLED display, and can flip into
-an **info screen** that shows the time, live weather, and your YouTube
-subscriber count. You drive it over **Bluetooth LE** (or the Serial Monitor)
-with simple text commands.
+an **info screen** that shows the time and live weather. You drive it with a
+**Bluetooth gamepad** (like an 8BitDo Micro or 8BitDo 64 via Bluepad32) or the
+USB Serial Monitor.
 
 | Assembled robot | 3D-printed parts |
 |---|---|
@@ -17,8 +17,8 @@ with simple text commands.
 - 🦿 **4-servo walking gait** — forward, backward, strafe left/right, spin in place
 - 😀 **Animated eyes** (FluxGarage RoboEyes) with moods: happy, angry, tired, curious
 - 🤸 **Trick poses** — push-ups, swing, gallop, sit, stand, lie down
-- 🕒 **Info screen** — clock (NTP), live weather icon + temperature (OpenWeatherMap), YouTube subscriber count
-- 📡 **Bluetooth LE UART** control (Nordic UART Service) + USB Serial control
+- 🕒 **Info screen** — clock (NTP), live weather icon + temperature (Open-Meteo, no API key needed)
+- 🎮 **Bluetooth gamepad control** (Bluepad32 — supports 8BitDo Micro, 8BitDo 64, Switch, Xbox, PS4/PS5) + USB Serial CLI & telemetry (`STATUS`, `HELP`)
 
 ---
 
@@ -26,27 +26,29 @@ with simple text commands.
 
 | Part | Notes |
 |---|---|
-| **ESP32-S3** dev board | Any ESP32-S3 with BLE + WiFi |
-| **4× micro servos** (e.g. SG90) | One per leg, on GPIO `0, 1, 2, 3` |
-| **SH1106 128×64 OLED** (I²C) | Address `0x3C`, SDA = GPIO `8`, SCL = GPIO `9` |
+| **ESP32 DevKit** (ESP-WROOM-32) | Classic ESP32 with Bluetooth Classic + BLE + WiFi |
+| **4× micro servos** (e.g. SG90) | One per leg, on GPIO `13, 14, 26, 27` |
+| **SH1106 128×64 OLED** (I²C) | Address `0x3C`, SDA = GPIO `21`, SCL = GPIO `22` |
 | Battery / 5 V supply | Servos draw current — power them separately from the ESP32 logic if you can |
 | 3D-printed body, legs & feet | See the parts photo above |
 
 ### Wiring summary
 
 ```
-OLED  SDA  -> GPIO 8
-OLED  SCL  -> GPIO 9
+OLED  SDA  -> GPIO 21
+OLED  SCL  -> GPIO 22
 OLED  VCC  -> 3V3
 OLED  GND  -> GND
 
-Servo 0 -> GPIO 0    (front-left)
-Servo 1 -> GPIO 1    (front-right)
-Servo 2 -> GPIO 2    (back-left)
-Servo 3 -> GPIO 3    (back-right)
+Servo 0 -> GPIO 13   (front-left)
+Servo 1 -> GPIO 14   (front-right)
+Servo 2 -> GPIO 26   (back-left)
+Servo 3 -> GPIO 27   (back-right)
 Servo VCC -> 5V (external supply recommended)
 Servo GND -> common GND with ESP32
 ```
+
+> ⚠️ On a classic ESP-WROOM-32, **do not** use GPIO `8/9` (internal flash) or `1/3` (USB Serial).
 
 > The exact leg-to-servo mapping depends on how you assemble the body. If a
 > command makes it walk backwards or crab sideways, swap the servo connectors
@@ -56,12 +58,14 @@ Servo GND -> common GND with ESP32
 
 ## Software setup
 
-### 1. Install the Arduino IDE + ESP32 board support
+### 1. Install the Arduino IDE + ESP32 Bluepad32 board support
 - Install the **Arduino IDE** (2.x recommended).
-- In *File → Preferences → Additional Boards Manager URLs*, add:
-  `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
-- In *Boards Manager*, install **esp32 by Espressif Systems**.
-- Select your ESP32-S3 board under *Tools → Board*.
+- In *File → Preferences → Additional Boards Manager URLs*, add both URLs (comma-separated):
+  - `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
+  - `https://raw.githubusercontent.com/ricardoquesada/esp32-arduino-lib-builder/master/bluepad32_files/package_esp32_bluepad32_index.json`
+- In *Boards Manager*, install **esp32** and **esp32_bluepad32**.
+- Select **ESP32 Dev Module** under *Tools → Board → esp32_bluepad32*.
+- Set *Tools → Partition Scheme → Huge APP (3MB No OTA/1MB SPIFFS)*.
 
 ### 2. Install the required libraries
 Use *Library Manager* (Sketch → Include Library → Manage Libraries) to install:
@@ -72,23 +76,25 @@ Use *Library Manager* (Sketch → Include Library → Manage Libraries) to insta
 - **Adafruit SH110X**
 - **FluxGarage RoboEyes**
 
-(WiFi, HTTPClient, Wire, time, and the BLE libraries ship with the ESP32 core.)
+(Bluepad32, WiFi, WiFiClientSecure, HTTPClient, Preferences, Wire, and time ship with the `esp32_bluepad32` board package.)
 
 ### 3. Configure your secrets
-Open [`AlbertMicro.ino`](AlbertMicro.ino) and fill in the placeholders near the
-top of the file:
+Copy [`secrets.h.example`](secrets.h.example) to `secrets.h` (which is git-ignored)
+in the sketch folder and fill in your WiFi credentials (and optional controller lock):
 
 ```cpp
-#define WIFI_SSID         "YOUR_WIFI_SSID"
-#define WIFI_PASSWORD     "YOUR_WIFI_PASSWORD"
-#define WEATHER_API_KEY   "YOUR_OPENWEATHERMAP_API_KEY"
-#define WEATHER_CITY      "Rome,IT"            // City,CountryCode
-#define YOUTUBE_API_KEY   "YOUR_YOUTUBE_API_KEY"
-#define YOUTUBE_CHANNEL   "YOUR_YOUTUBE_CHANNEL_ID"
+#define WIFI_SSID      "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD  "YOUR_WIFI_PASSWORD"
+#define CONTROLLER_MAC ""    // e.g. "AA:BB:CC:DD:EE:FF" to lock 1-to-1
+#define WEATHER_LAT    NAN   // or e.g. 41.9028f
+#define WEATHER_LON    NAN   // or e.g. 12.4964f
 ```
 
-> ⚠️ **Do not commit your real keys.** Keep them out of any public repo. If you
-> push this project to GitHub, consider adding a `secrets.h` to `.gitignore`.
+- Leave `CONTROLLER_MAC` as `""` to pair any controller on first boot, read its MAC in the Serial Monitor (or via `STATUS`), then paste it into `CONTROLLER_MAC` so multiple robots in the same room stay locked 1-to-1 to their own controller.
+- Leave `WEATHER_LAT` and `WEATHER_LON` as `NAN` to auto-detect your location and timezone from your WiFi IP (no API key or GPS module needed).
+
+> ⚠️ **Never commit `secrets.h`.** It is listed in `.gitignore` so your WiFi
+> credentials stay local.
 
 You can also adjust the timezone here:
 
@@ -103,61 +109,38 @@ click **Upload**. Open the Serial Monitor at **115200 baud** to watch the logs.
 
 ---
 
-## Getting the API keys
+## Location & Weather (keyless)
 
-### 🌤️ OpenWeatherMap (weather)
+Weather is fetched from **Open-Meteo** (`api.open-meteo.com`), which is free and
+requires **no API key**.
 
-1. Go to <https://openweathermap.org/> and **create a free account**.
-2. After signing in, open **My profile → API keys** (or visit
-   <https://home.openweathermap.org/api_keys>).
-3. Copy the **default key** (or click *Generate* to make a new one).
-4. Paste it into `WEATHER_API_KEY` in the sketch.
-5. Set `WEATHER_CITY` to your location in the form `City,CountryCode`
-   (e.g. `London,GB`, `Rome,IT`, `Austin,US`).
-
-> 🔑 A brand-new OpenWeatherMap key can take **a few hours to activate**. If you
-> get an HTTP `401` in the Serial Monitor right after signing up, wait and try
-> again later. This project uses the free **Current Weather Data** endpoint.
-
-### ▶️ YouTube Data API v3 (subscriber count)
-
-1. Open the **Google Cloud Console**: <https://console.cloud.google.com/>.
-2. Create a new project (top bar → project dropdown → *New Project*).
-3. Enable the API: go to **APIs & Services → Library**, search for
-   **"YouTube Data API v3"**, and click **Enable**.
-4. Create the key: **APIs & Services → Credentials → Create Credentials →
-   API key**. Copy it into `YOUTUBE_API_KEY`.
-5. *(Recommended)* Click the key → **Restrict key** → under *API restrictions*
-   limit it to **YouTube Data API v3** so it can't be abused elsewhere.
-6. Find your **Channel ID**:
-   - Sign in to YouTube → **Settings → Advanced settings**, where your channel
-     ID is shown, **or**
-   - Open your channel page and copy the ID from the URL
-     `https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx`
-     (the part starting with `UC...`).
-   - Paste it into `YOUTUBE_CHANNEL`.
-
-> 🔑 The YouTube Data API has a daily **quota** (10,000 units/day by default).
-> Reading channel statistics costs ~1 unit per call, and this sketch only polls
-> every 5 minutes, so you'll stay well within the free tier.
+- **Automatic mode (default):** With `WEATHER_LAT` and `WEATHER_LON` set to `NAN`
+  in `secrets.h`, the robot queries `ip-api.com` once after WiFi connects to
+  resolve approximate coordinates and your UTC timezone offset for NTP.
+- **Manual mode:** Set `WEATHER_LAT` and `WEATHER_LON` in `secrets.h` if you
+  prefer exact coordinates (and adjust `GMT_OFFSET_SEC` / `DAYLIGHT_SEC` in
+  `AlbertMicro.ino`).
 
 ---
 
 ## Controlling the robot
 
-Send any of the commands below either from the **Arduino Serial Monitor**
-(115200 baud, newline ending) or from a **BLE UART app** on your phone.
+### Connect a Bluetooth gamepad (8BitDo Micro / 8BitDo 64)
 
-### Connect over Bluetooth
+1. Put your controller in **S** (Switch) or **D** (Android) mode and hold its Pair button until the LED flashes rapidly.
+2. Power on the robot — it automatically connects and smiles when paired.
+3. For **3 robots in the same room**, pair one controller at a time, check its MAC in Serial Monitor (or `STATUS`), and set `CONTROLLER_MAC` in each robot's `secrets.h`.
 
-The robot advertises as **`AlbertMini`** using the Nordic UART Service.
-Use any BLE UART terminal app, for example:
+| Input | Action |
+|---|---|
+| D-Pad / Left Stick | Walk forward / back / strafe left / right (release to stop) |
+| `L1` / `R1` | Spin left / right (release to stop) |
+| `A` / `B` / `X` | `PUSHUPS` / `SWING` / `GALLOP` |
+| `Y` | `UP` (stand level) |
+| `L2` / Select | `INFO` (clock + weather screen) |
+| `R2` / Start | `REST` (lie down & detach servos) |
 
-- **nRF Connect** (Android / iOS)
-- **Serial Bluetooth Terminal** (Android)
-- **Bluefruit Connect** (iOS / Android) → *UART* mode
-
-Scan, connect to **AlbertMini**, open the UART/terminal view, and type a command.
+You can also send any of the text commands below from the **Arduino Serial Monitor** (115200 baud, newline ending):
 
 ### Command reference
 
@@ -172,13 +155,20 @@ Scan, connect to **AlbertMini**, open the UART/terminal view, and type a command
 | `STOP`    | Stop moving (idle) |
 | `UP`      | Stand up (legs centered) |
 | `DOWN`    | Lie down |
-| `REST`    | Rest pose, sleepy eyes, screen off |
-| `INFO`    | Sit + show clock / weather / YouTube info screen |
+| `REST`    | Rest pose, servos detached, sleepy eyes |
+| `INFO`    | Sit + show clock / weather info screen |
 | `PUSHUPS` | Do push-ups (angry eyes) |
 | `SWING`   | Swing dance |
 | `GALLOP`  | Gallop animation |
+| `STATUS`  | Print mode, tuning, servo positions, WiFi/RSSI, time, weather, heap, uptime |
+| `HELP`    | List all available commands |
+| `TRIM`    | Show or set per-servo center trim (`TRIM <0-3> <-30..30>`) |
+| `SPEED`   | Show or set gait speed multiplier (`SPEED <0.3-2.0>`) |
+| `AMP`     | Show or set gait stride amplitude in degrees (`AMP <10-45>`) |
+| `SAVE`    | Save current `TRIM`, `SPEED`, and `AMP` to NVS flash |
+| `RESETCFG`| Reset `TRIM`, `SPEED`, and `AMP` to defaults and clear NVS |
 
-Commands are case-insensitive. On boot the robot starts in **REST**.
+Commands are case-insensitive. On boot the robot starts in **REST**, and trick sequences (`PUSHUPS`, `SWING`, `GALLOP`) can be interrupted mid-move by sending any new command (such as `STOP`).
 
 ---
 
@@ -187,10 +177,9 @@ Commands are case-insensitive. On boot the robot starts in **REST**.
 When you send `INFO`, the OLED shows:
 
 ```
-12:34      ☀         <- time (NTP) + weather icon
-21C  Clear           <- temperature + condition
----------------------
-▶  12345             <- YouTube subscriber count
+12:34        ☀       <- time (NTP) + weather icon
+21C                  <- temperature
+Clear                <- condition
 ```
 
 Weather icons are drawn for: **clear, clouds, rain/drizzle, snow,
@@ -200,11 +189,13 @@ thunderstorm** (anything else falls back to a cloud).
 
 ## Tuning notes
 
+- **Live calibration** — send `UP` to stand, adjust each leg with `TRIM <0-3> <deg>` until level, tune `SPEED <0.3-2.0>` and `AMP <10-45>` while walking, then `SAVE` to persist in flash (`RESETCFG` restores defaults).
+- **Smooth gait transitions** — gait amplitude ramps in over `GAIT_RAMP_MS` (400 ms), direction changes blend smoothly over `GAIT_DIR_BLEND_MS` (150 ms), and `STOP` glides legs back to `CENTER`.
 - **Gait feel** — tweak `FREQUENCY`, `AMPLITUDE`, `off_set_walk[]`, and the
-  per-mode `ampScale[]` arrays in `loop()`.
+  `GAIT_*[]` scale arrays.
 - **Smoothness of poses** — `MOVE_STEPS`, `SPEED_FACTOR`, `MAX_STEP`, `DELAY_TIME`.
-- **Servo limits** — `SERVOMIN` / `SERVOMAX` clamp every write to keep servos safe.
-- **Update intervals** — `WEATHER_INTERVAL` (10 min) and `YT_INTERVAL` (5 min).
+- **Servo limits** — `SERVOMIN` / `SERVOMAX` clamp every write (after `servoTrim[]` is applied) to keep servos safe.
+- **Update interval** — `WEATHER_INTERVAL` (10 min).
 
 ---
 
@@ -212,10 +203,9 @@ thunderstorm** (anything else falls back to a cloud).
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Blank OLED | Check I²C wiring and address (`0x3C`), and SDA/SCL pins (8/9) |
+| Blank OLED | Check I²C wiring and address (`0x3C`), and SDA/SCL pins (21/22) |
 | `WiFi failed — continuing offline` | Wrong SSID/password, or 5 GHz-only network (ESP32 needs 2.4 GHz) |
-| Weather HTTP `401` | API key not active yet (wait a few hours) or wrong key |
-| YouTube HTTP `403` | API not enabled, quota exceeded, or key restricted incorrectly |
+| Weather stays `pending` / `--C` | Check WiFi internet access, or set `WEATHER_LAT`/`WEATHER_LON` manually in `secrets.h` |
 | Servos jitter / browns out | Power servos from a separate 5 V supply with common ground |
 | Robot walks wrong direction | Swap servo connectors or invert the relevant `ampScale[]` signs |
 
@@ -224,5 +214,5 @@ thunderstorm** (anything else falls back to a cloud).
 ## Credits
 
 - Eyes animation: **FluxGarage RoboEyes** library
-- Weather data: **OpenWeatherMap**
-- Subscriber stats: **YouTube Data API v3**
+- Gamepad Bluetooth host: **Bluepad32**
+- Weather & geolocation: **Open-Meteo** & **ip-api.com**

@@ -251,3 +251,9 @@ thunderstorm** (anything else falls back to a cloud).
 - Eyes animation: **FluxGarage RoboEyes** library
 - Gamepad Bluetooth host: **Bluepad32**
 - Weather & geolocation: **Open-Meteo** & **ip-api.com**
+
+---
+
+## License
+
+ShoddyPup additions and modifications are released under the [MIT License](LICENSE). Forked from [thinking0things/AlbertMicro](https://github.com/thinking0things/AlbertMicro).

@@ -397,28 +397,50 @@ void showInfoScreen() {
 // =====================================================
 // BLUEPAD32 GAMEPAD + SERIAL COMMAND INPUT
 // =====================================================
+Preferences   prefs;
 ControllerPtr activeController = nullptr;
 uint8_t allowedMac[6]          = {0};
 bool    useControllerAllowlist = false;
+bool    hasNvsPadMac           = false;
+uint8_t nvsPadMac[6]           = {0};
+char    lockedMacStr[18]       = "";
 char    connectedPadName[32]   = "";
 char    connectedPadMac[18]    = "";
 bool    gamepadJustConnected    = false;
 bool    gamepadJustDisconnected = false;
 bool    gamepadDriving          = false;
+bool    padDebug                = false;
 char    gamepadCmdBuf[16]       = "";
 bool    gamepadCmdReady         = false;
 
-bool prevA    = false;
-bool prevB    = false;
-bool prevX    = false;
-bool prevY    = false;
-bool prevInfo = false;
-bool prevRest = false;
+bool prevA      = false;
+bool prevB      = false;
+bool prevX      = false;
+bool prevY      = false;
+bool prevInfo   = false;
+bool prevRest   = false;
+bool prevCUp    = false;
+bool prevCDown  = false;
+bool prevCLeft  = false;
+bool prevCRight = false;
 char lastDriveCmd[8] = "";
+
+uint8_t  dbgPrevDpad = 0;
+uint16_t dbgPrevBtn  = 0;
+uint8_t  dbgPrevMisc = 0;
+int32_t  dbgPrevAx   = 0, dbgPrevAy = 0, dbgPrevRx = 0, dbgPrevRy = 0;
+int32_t  dbgPrevBrk  = 0, dbgPrevThr = 0;
 
 char   serialCmdBuf[32] = "";
 size_t serialCmdLen     = 0;
 bool   serialCmdReady   = false;
+
+void resetGamepadEdges() {
+  prevA = prevB = prevX = prevY = prevInfo = prevRest = false;
+  prevCUp = prevCDown = prevCLeft = prevCRight = false;
+  lastDriveCmd[0] = '\0';
+  gamepadDriving  = false;
+}
 
 bool parseMac(const char* str, uint8_t out[6]) {
   if (str == nullptr || strlen(str) != 17) return false;
@@ -426,17 +448,90 @@ bool parseMac(const char* str, uint8_t out[6]) {
                 &out[0], &out[1], &out[2], &out[3], &out[4], &out[5]) == 6;
 }
 
+void formatMac(const uint8_t mac[6], char* out, size_t outLen) {
+  snprintf(out, outLen, "%02X:%02X:%02X:%02X:%02X:%02X",
+           mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+}
+
+void applyAllowlist() {
+  uint8_t cfgMac[6];
+  if (parseMac(CONTROLLER_MAC, cfgMac)) {
+    memcpy(allowedMac, cfgMac, 6);
+    useControllerAllowlist = true;
+  } else if (hasNvsPadMac) {
+    memcpy(allowedMac, nvsPadMac, 6);
+    useControllerAllowlist = true;
+  } else {
+    useControllerAllowlist = false;
+  }
+
+  if (useControllerAllowlist) {
+    formatMac(allowedMac, lockedMacStr, sizeof(lockedMacStr));
+    Serial.printf("Controller allowlist locked to: %s\n", lockedMacStr);
+#ifdef HAS_BP32_ALLOWLIST
+    uni_bt_allowlist_remove_all();
+    uni_bt_allowlist_add_addr(allowedMac);
+    uni_bt_allowlist_set_enabled(true);
+#endif
+  } else {
+    lockedMacStr[0] = '\0';
+    Serial.println("Controller pairing: open (send LOCKPAD once paired, or set CONTROLLER_MAC)");
+#ifdef HAS_BP32_ALLOWLIST
+    uni_bt_allowlist_set_enabled(false);
+#endif
+  }
+}
+
+void replyLine(const char* line) {
+  Serial.println(line);
+}
+
+void lockCurrentPad() {
+  if (activeController == nullptr || !activeController->isConnected()) {
+    replyLine("No gamepad connected to lock");
+    return;
+  }
+  ControllerProperties props = activeController->getProperties();
+  memcpy(nvsPadMac, props.btaddr, 6);
+  hasNvsPadMac = true;
+
+  if (prefs.begin("albert", false)) {
+    prefs.putBytes("padmac", nvsPadMac, 6);
+    prefs.end();
+  }
+  applyAllowlist();
+
+  char msg[64];
+  snprintf(msg, sizeof(msg), "Locked to %s (saved to flash)", lockedMacStr);
+  replyLine(msg);
+}
+
+void unlockPad() {
+  hasNvsPadMac = false;
+  memset(nvsPadMac, 0, sizeof(nvsPadMac));
+  if (prefs.begin("albert", false)) {
+    prefs.remove("padmac");
+    prefs.end();
+  }
+  applyAllowlist();
+  BP32.enableNewBluetoothConnections(true);
+
+  if (useControllerAllowlist) {
+    replyLine("Cleared NVS lock (CONTROLLER_MAC in secrets.h still active)");
+  } else {
+    replyLine("Controller lock cleared (open pairing)");
+  }
+}
+
 void onConnectedController(ControllerPtr ctl) {
   ControllerProperties props = ctl->getProperties();
   char macStr[18];
-  snprintf(macStr, sizeof(macStr), "%02X:%02X:%02X:%02X:%02X:%02X",
-           props.btaddr[0], props.btaddr[1], props.btaddr[2],
-           props.btaddr[3], props.btaddr[4], props.btaddr[5]);
+  formatMac(props.btaddr, macStr, sizeof(macStr));
 
   Serial.printf("Gamepad connected: %s [%s]\n", ctl->getModelName().c_str(), macStr);
 
   if (useControllerAllowlist && memcmp(props.btaddr, allowedMac, 6) != 0) {
-    Serial.println("Gamepad rejected (MAC not in CONTROLLER_MAC)");
+    Serial.println("Gamepad rejected (MAC not in allowlist)");
     return;
   }
 
@@ -445,6 +540,7 @@ void onConnectedController(ControllerPtr ctl) {
     strncpy(connectedPadName, ctl->getModelName().c_str(), sizeof(connectedPadName) - 1);
     connectedPadName[sizeof(connectedPadName) - 1] = '\0';
     strncpy(connectedPadMac, macStr, sizeof(connectedPadMac));
+    resetGamepadEdges();
     gamepadJustConnected = true;
     BP32.enableNewBluetoothConnections(false);
   }
@@ -456,6 +552,7 @@ void onDisconnectedController(ControllerPtr ctl) {
     activeController        = nullptr;
     connectedPadName[0]     = '\0';
     connectedPadMac[0]      = '\0';
+    resetGamepadEdges();
     gamepadJustDisconnected = true;
     BP32.enableNewBluetoothConnections(true);
   }
@@ -464,22 +561,7 @@ void onDisconnectedController(ControllerPtr ctl) {
 void initGamepad() {
   BP32.setup(&onConnectedController, &onDisconnectedController);
   BP32.enableVirtualDevice(false);
-
-  if (parseMac(CONTROLLER_MAC, allowedMac)) {
-    useControllerAllowlist = true;
-    Serial.printf("Controller allowlist locked to: %s\n", CONTROLLER_MAC);
-#ifdef HAS_BP32_ALLOWLIST
-    uni_bt_allowlist_remove_all();
-    uni_bt_allowlist_add_addr(allowedMac);
-    uni_bt_allowlist_set_enabled(true);
-#endif
-  } else {
-    useControllerAllowlist = false;
-    Serial.println("Controller pairing: open (set CONTROLLER_MAC in secrets.h to lock 1-to-1)");
-#ifdef HAS_BP32_ALLOWLIST
-    uni_bt_allowlist_set_enabled(false);
-#endif
-  }
+  applyAllowlist();
 }
 
 void queueGamepadCmd(const char* cmd) {
@@ -490,25 +572,65 @@ void queueGamepadCmd(const char* cmd) {
 
 void pollGamepad() {
   BP32.update();
-  if (activeController == nullptr || !activeController->isConnected()) return;
+  if (activeController == nullptr || !activeController->isConnected() || !activeController->isGamepad()) {
+    return;
+  }
+
+  uint8_t  dpad = activeController->dpad();
+  uint16_t btn  = activeController->buttons();
+  uint8_t  misc = activeController->miscButtons();
+  int32_t  ax   = activeController->axisX();
+  int32_t  ay   = activeController->axisY();
+  int32_t  rx   = activeController->axisRX();
+  int32_t  ry   = activeController->axisRY();
+  int32_t  brk  = activeController->brake();
+  int32_t  thr  = activeController->throttle();
+
+  if (padDebug) {
+    if (dpad != dbgPrevDpad || btn != dbgPrevBtn || misc != dbgPrevMisc ||
+        (ax / 64) != dbgPrevAx || (ay / 64) != dbgPrevAy ||
+        (rx / 64) != dbgPrevRx || (ry / 64) != dbgPrevRy ||
+        (brk / 64) != dbgPrevBrk || (thr / 64) != dbgPrevThr) {
+      dbgPrevDpad = dpad; dbgPrevBtn = btn; dbgPrevMisc = misc;
+      dbgPrevAx = ax / 64; dbgPrevAy = ay / 64;
+      dbgPrevRx = rx / 64; dbgPrevRy = ry / 64;
+      dbgPrevBrk = brk / 64; dbgPrevThr = thr / 64;
+      Serial.printf("PAD dpad=0x%02X btn=0x%04X misc=0x%02X L=(%ld,%ld) R=(%ld,%ld) T=(%ld,%ld)\n",
+                    dpad, btn, misc, (long)ax, (long)ay, (long)rx, (long)ry, (long)brk, (long)thr);
+    }
+  }
+
+  const int32_t DEADZONE    = 200;
+  const int32_t TRIG_THRESH = 200;
 
   bool a       = activeController->a();
   bool b       = activeController->b();
   bool x       = activeController->x();
   bool y       = activeController->y();
-  bool infoBtn = activeController->l2() || (activeController->miscButtons() & 0x02);
-  bool restBtn = activeController->r2() || (activeController->miscButtons() & 0x04);
+  bool infoBtn = activeController->l2() || (brk > TRIG_THRESH) || (misc & 0x02);
+  bool restBtn = activeController->r2() || (thr > TRIG_THRESH) || (misc & 0x04);
+
+  // Right stick / 8BitDo 64 yellow C-buttons
+  bool cUp    = (ry < -DEADZONE) && (abs(ry) >= abs(rx));
+  bool cDown  = (ry >  DEADZONE) && (abs(ry) >= abs(rx));
+  bool cLeft  = (rx < -DEADZONE) && (abs(rx) >  abs(ry));
+  bool cRight = (rx >  DEADZONE) && (abs(rx) >  abs(ry));
 
   bool actionQueued = false;
-  if      (a && !prevA)       { queueGamepadCmd("PUSHUPS"); actionQueued = true; }
-  else if (b && !prevB)       { queueGamepadCmd("SWING");   actionQueued = true; }
-  else if (x && !prevX)       { queueGamepadCmd("GALLOP");  actionQueued = true; }
-  else if (y && !prevY)       { queueGamepadCmd("UP");      actionQueued = true; }
-  else if (infoBtn && !prevInfo) { queueGamepadCmd("INFO"); actionQueued = true; }
-  else if (restBtn && !prevRest) { queueGamepadCmd("REST"); actionQueued = true; }
+  if      (a && !prevA)             { queueGamepadCmd("PUSHUPS"); actionQueued = true; }
+  else if (b && !prevB)             { queueGamepadCmd("SWING");   actionQueued = true; }
+  else if (x && !prevX)             { queueGamepadCmd("GALLOP");  actionQueued = true; }
+  else if (y && !prevY)             { queueGamepadCmd("UP");      actionQueued = true; }
+  else if (infoBtn && !prevInfo)    { queueGamepadCmd("INFO");    actionQueued = true; }
+  else if (restBtn && !prevRest)    { queueGamepadCmd("REST");    actionQueued = true; }
+  else if (cUp && !prevCUp)         { queueGamepadCmd("UP");      actionQueued = true; }
+  else if (cDown && !prevCDown)     { queueGamepadCmd("DOWN");    actionQueued = true; }
+  else if (cLeft && !prevCLeft)     { queueGamepadCmd("GALLOP");  actionQueued = true; }
+  else if (cRight && !prevCRight)   { queueGamepadCmd("INFO");    actionQueued = true; }
 
   prevA = a; prevB = b; prevX = x; prevY = y;
   prevInfo = infoBtn; prevRest = restBtn;
+  prevCUp = cUp; prevCDown = cDown; prevCLeft = cLeft; prevCRight = cRight;
 
   if (actionQueued) {
     lastDriveCmd[0] = '\0';
@@ -516,18 +638,18 @@ void pollGamepad() {
     return;
   }
 
-  uint8_t dpad = activeController->dpad();
-  int32_t ax   = activeController->axisX();
-  int32_t ay   = activeController->axisY();
-  const int32_t DEADZONE = 200;
-
   const char* driveCmd = "";
-  if      (activeController->l1())                     driveCmd = "SL";
-  else if (activeController->r1())                     driveCmd = "SR";
-  else if ((dpad & DPAD_UP)    || ay < -DEADZONE)      driveCmd = "WALK";
-  else if ((dpad & DPAD_DOWN)  || ay >  DEADZONE)      driveCmd = "BACK";
-  else if ((dpad & DPAD_LEFT)  || ax < -DEADZONE)      driveCmd = "LEFT";
-  else if ((dpad & DPAD_RIGHT) || ax >  DEADZONE)      driveCmd = "RIGHT";
+  if      (activeController->l1())  driveCmd = "SL";
+  else if (activeController->r1())  driveCmd = "SR";
+  else if (dpad & DPAD_UP)          driveCmd = "WALK";
+  else if (dpad & DPAD_DOWN)        driveCmd = "BACK";
+  else if (dpad & DPAD_LEFT)        driveCmd = "LEFT";
+  else if (dpad & DPAD_RIGHT)       driveCmd = "RIGHT";
+  else if (abs(ay) >= abs(ax) && abs(ay) > DEADZONE) {
+    driveCmd = (ay < 0) ? "WALK" : "BACK";
+  } else if (abs(ax) > DEADZONE) {
+    driveCmd = (ax < 0) ? "LEFT" : "RIGHT";
+  }
 
   if (driveCmd[0] != '\0') {
     if (strcmp(driveCmd, lastDriveCmd) != 0) {
@@ -541,10 +663,6 @@ void pollGamepad() {
     gamepadDriving  = false;
     queueGamepadCmd("STOP");
   }
-}
-
-void replyLine(const char* line) {
-  Serial.println(line);
 }
 
 void pollSerial() {
@@ -629,7 +747,6 @@ float  gaitPhase                 = 0.0f;
 float  gaitEnvelope              = 1.0f;
 float  gaitBlendStart[NUM_SERVOS] = { CENTER, CENTER, CENTER, CENTER };
 float  activeAmpScale[NUM_SERVOS] = { 0.0f, 0.0f, 0.0f, 0.0f };
-Preferences prefs;
 
 Servo servos[NUM_SERVOS];
 
@@ -681,6 +798,7 @@ void loadTuning() {
   float amp = prefs.getFloat("amp", AMPLITUDE);
   gaitSpeed     = isnan(spd) ? 1.0f      : constrain(spd, MIN_SPEED, MAX_SPEED);
   gaitAmplitude = isnan(amp) ? AMPLITUDE : constrain(amp, MIN_AMP, MAX_AMP);
+  hasNvsPadMac  = (prefs.getBytes("padmac", nvsPadMac, 6) == 6);
   prefs.end();
 }
 
@@ -974,10 +1092,12 @@ void sendStatus() {
   replyLine(line);
 
   if (activeController != nullptr && activeController->isConnected()) {
-    snprintf(line, sizeof(line), "Pad: %s [%s]", connectedPadName, connectedPadMac);
+    snprintf(line, sizeof(line), "Pad: %s [%s] (lock: %s)",
+             connectedPadName, connectedPadMac,
+             useControllerAllowlist ? lockedMacStr : "open");
   } else {
     snprintf(line, sizeof(line), "Pad: none (allowlist: %s)",
-             useControllerAllowlist ? CONTROLLER_MAC : "open");
+             useControllerAllowlist ? lockedMacStr : "open");
   }
   replyLine(line);
 
@@ -1025,6 +1145,7 @@ void sendHelp() {
   replyLine("Move: WALK BACK LEFT RIGHT SL SR STOP");
   replyLine("Pose: UP DOWN REST INFO PUSHUPS SWING GALLOP");
   replyLine("Tune: TRIM <0-3> <deg> | SPEED <0.3-2> | AMP <10-45> | SAVE | RESETCFG");
+  replyLine("Pad:  LOCKPAD | UNLOCKPAD | PADDEBUG");
   replyLine("Sys:  STATUS HELP");
 }
 
@@ -1123,8 +1244,14 @@ void handleCommand(char* input) {
       replyLine("Usage: AMP <10-45>");
     }
   }
-  else if (strcmp(input, "SAVE") == 0)     { saveTuning(); }
-  else if (strcmp(input, "RESETCFG") == 0) { resetTuning(); }
+  else if (strcmp(input, "SAVE") == 0)      { saveTuning(); }
+  else if (strcmp(input, "RESETCFG") == 0)  { resetTuning(); }
+  else if (strcmp(input, "LOCKPAD") == 0)   { lockCurrentPad(); }
+  else if (strcmp(input, "UNLOCKPAD") == 0) { unlockPad(); }
+  else if (strcmp(input, "PADDEBUG") == 0)  {
+    padDebug = !padDebug;
+    replyLine(padDebug ? "Pad debug: ON" : "Pad debug: OFF");
+  }
   else { Serial.print("Unknown: "); Serial.println(input); }
 }
 
@@ -1147,8 +1274,8 @@ void setup() {
   roboEyes.setIdleMode(ON, 2, 2);
   roboEyes.setCuriosity(ON);
 
-  initGamepad();
   loadTuning();
+  initGamepad();
 
   for (int t = 0; t < NUM_SERVOS; t++) ESP32PWM::allocateTimer(t);
   for (int i = 0; i < NUM_SERVOS; i++) {

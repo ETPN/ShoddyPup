@@ -153,16 +153,17 @@ requires **no API key**.
 
 1. Put your controller in **S** (Switch) or **D** (Android) mode and hold its Pair button until the LED flashes rapidly.
 2. Power on the robot — it automatically connects and smiles when paired.
-3. For **3 robots in the same room**, pair one controller at a time, check its MAC in Serial Monitor (or `STATUS`), and set `CONTROLLER_MAC` in each robot's `secrets.h`.
+3. **Locking 3 robots 1-to-1 (easiest way):** Flash the same sketch to all 3 robots, pair one controller at a time, and type **`LOCKPAD`** in the Serial Monitor. It saves that controller's MAC to NVS flash so other kids' remotes are ignored (`UNLOCKPAD` clears it; or hardcode `CONTROLLER_MAC` in `secrets.h`).
 
-| Input | Action |
+| Input | 8BitDo Micro / 8BitDo 64 Action |
 |---|---|
 | D-Pad / Left Stick | Walk forward / back / strafe left / right (release to stop) |
 | `L1` / `R1` | Spin left / right (release to stop) |
 | `A` / `B` / `X` | `PUSHUPS` / `SWING` / `GALLOP` |
 | `Y` | `UP` (stand level) |
-| `L2` / Select | `INFO` (clock + weather screen) |
-| `R2` / Start | `REST` (lie down & detach servos) |
+| `L2` / `ZL` / Select | `INFO` (clock + weather screen) |
+| `R2` / `ZR` / Start | `REST` (lie down & detach servos) |
+| C-Buttons / Right Stick *(8BitDo 64)* | `C-Up`=`UP`, `C-Down`=`DOWN`, `C-Left`=`GALLOP`, `C-Right`=`INFO` |
 
 You can also send any of the text commands below from the **Arduino Serial Monitor** (115200 baud, newline ending):
 
@@ -191,6 +192,9 @@ You can also send any of the text commands below from the **Arduino Serial Monit
 | `AMP`     | Show or set gait stride amplitude in degrees (`AMP <10-45>`) |
 | `SAVE`    | Save current `TRIM`, `SPEED`, and `AMP` to NVS flash |
 | `RESETCFG`| Reset `TRIM`, `SPEED`, and `AMP` to defaults and clear NVS |
+| `LOCKPAD` | Lock robot 1-to-1 to the currently connected gamepad (saved to NVS) |
+| `UNLOCKPAD`| Clear NVS gamepad lock and re-open pairing |
+| `PADDEBUG`| Toggle live gamepad button/axis debug logging in Serial Monitor |
 
 Commands are case-insensitive. On boot the robot starts in **REST**, and trick sequences (`PUSHUPS`, `SWING`, `GALLOP`) can be interrupted mid-move by sending any new command (such as `STOP`).
 

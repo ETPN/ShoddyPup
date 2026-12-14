@@ -31,7 +31,7 @@ USB Serial Monitor.
 | **Hosyond 1.3" SH1106** 128×64 OLED (I²C) | Address `0x3C`, `3–5V`, SDA = GPIO `21`, SCL = GPIO `22` |
 | **YELUFT 3.7V 2000mAh 1S LiPo** + **TP4056 USB-C** | Requires a **5V boost converter (2A+, e.g. MT3608)** + switch + bulk cap |
 | **8BitDo Micro / 8BitDo 64** | Bluetooth gamepads paired 1-to-1 via `CONTROLLER_MAC` |
-| 3D-printed body, legs & feet | See the parts photo above |
+| 3D-printed body, legs & feet | Use [`stl_files/AlbertMicro.stl`](stl_files/AlbertMicro.stl) at 100% scale for the baseplate & legs/feet, and [`stl_files/AlbertMicro_TallBody.stl`](stl_files/AlbertMicro_TallBody.stl) (`+14 mm` taller canopy, `45 mm` total) for the 38-pin ESP32 + 2000 mAh LiPo + MT3608 stack + rear `19.5 × 13.4 mm` KCD1-101 rocker switch cutout (side `14 × 5.3 mm` notch fits the TP4056 USB-C port) |
 
 ### Wiring summary
 

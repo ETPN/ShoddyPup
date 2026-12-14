@@ -1,6 +1,6 @@
-# AlbertMicro (ShoddyTech Fork) 🤖
+# ShoddyPup 🤖
 
-A tiny ESP32 powered quadruped robot with a personality. It walks on four
+A tiny, kid-proof ESP32 quadruped robot dog (forked from [AlbertMicro](https://github.com/thinking0things/AlbertMicro)) with a personality. It walks on four
 servo legs, shows expressive **RoboEyes** on an OLED display, and can flip into
 an **info screen** that shows the time and live weather. You drive it with a
 **Bluetooth gamepad** (like an 8BitDo Micro or 8BitDo 64 via Bluepad32) or the

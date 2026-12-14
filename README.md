@@ -31,7 +31,16 @@ USB Serial Monitor.
 | **Hosyond 1.3" SH1106** 128×64 OLED (I²C) | Address `0x3C`, `3–5V`, SDA = GPIO `21`, SCL = GPIO `22` |
 | **YELUFT 3.7V 2000mAh 1S LiPo** + **TP4056 USB-C** | Requires a **5V boost converter (2A+, e.g. MT3608)** + switch + bulk cap |
 | **8BitDo Micro / 8BitDo 64** | Bluetooth gamepads paired 1-to-1 via `CONTROLLER_MAC` |
-| 3D-printed body, legs & feet | Use [`stl_files/AlbertMicro.stl`](stl_files/AlbertMicro.stl) at 100% scale for the baseplate & legs/feet, and [`stl_files/AlbertMicro_TallBody.stl`](stl_files/AlbertMicro_TallBody.stl) (`+14 mm` taller canopy, `45 mm` total) for the 38-pin ESP32 + 2000 mAh LiPo + MT3608 stack + rear `19.5 × 13.4 mm` KCD1-101 rocker switch cutout (side `14 × 5.3 mm` notch fits the TP4056 USB-C port) |
+| 3D-printed body, legs & feet | Kid-proof reinforced set below (original stock plate kept in [`stl_files/AlbertMicro.stl`](stl_files/AlbertMicro.stl)) |
+
+### 3D Printing (Kid-Proof Reinforced Parts)
+
+Print these 4 files at **100% scale** (recommended: **PETG** or **PLA+**, **4–5 wall loops**, **30–40% gyroid infill**; optional **TPU** for the 4 feet for grip & drop cushion):
+
+- [`stl_files/AlbertMicro_TallBody.stl`](stl_files/AlbertMicro_TallBody.stl) — `+14 mm` taller canopy (`46.4 mm` total) with **`2.4 mm` thick walls/roof** (up from `1.0 mm`), `53 × 66 mm` interior for the 38-pin ESP32 + 2000 mAh LiPo + MT3608 stack, rear `19.5 × 13.4 mm` KCD1-101 rocker switch cutout, and side `14 × 5.3 mm` TP4056 USB-C notch (print flat on roof, no supports).
+- [`stl_files/AlbertMicro_Reinforced_Baseplate.stl`](stl_files/AlbertMicro_Reinforced_Baseplate.stl) — servo baseplate with a **`4.0 mm` thick floor** (doubled from `2.0 mm`) while keeping all 8 servo mounts identical.
+- [`stl_files/AlbertMicro_Reinforced_Legs.stl`](stl_files/AlbertMicro_Reinforced_Legs.stl) — 4 legs + 4 feet thickened to **`6.2 mm`** (up from `4.6 mm`) with exact `2.0 mm` SG90 horn pockets.
+- [`stl_files/AlbertMicro_OLEDBumper.stl`](stl_files/AlbertMicro_OLEDBumper.stl) — snap-on protective bezel for the 1.3" SH1106 OLED (`35.4 × 33.5 mm` PCB) that recesses the glass **`3.0 mm`** behind solid plastic with a top `12 mm` slot for the 4 header pins.
 
 ### Wiring summary
 

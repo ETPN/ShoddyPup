@@ -1,4 +1,4 @@
-# AlbertMicro 🤖
+# AlbertMicro (ShoddyTech Fork) 🤖
 
 A tiny ESP32 powered quadruped robot with a personality. It walks on four
 servo legs, shows expressive **RoboEyes** on an OLED display, and can flip into
@@ -26,12 +26,16 @@ USB Serial Monitor.
 
 | Part | Notes |
 |---|---|
-| **AITRIP ESP-WROOM-32** (38-pin DevKit) | Classic ESP32 with Bluetooth Classic + BLE + WiFi |
-| **4× Smraza SG90 9G** (metal-gear) | `4.8–6.0V`, `500–2500 µs` PWM, on GPIO `13, 14, 26, 27` |
-| **Hosyond 1.3" SH1106** 128×64 OLED (I²C) | Address `0x3C`, `3–5V`, SDA = GPIO `21`, SCL = GPIO `22` |
-| **YELUFT 3.7V 2000mAh 1S LiPo** + **TP4056 USB-C** | Requires a **5V boost converter (2A+, e.g. MT3608)** + switch + bulk cap |
-| **8BitDo Micro / 8BitDo 64** | Bluetooth gamepads paired 1-to-1 via `CONTROLLER_MAC` |
-| 3D-printed body, legs & feet | Kid-proof reinforced set below (original stock plate kept in [`stl_files/AlbertMicro.stl`](stl_files/AlbertMicro.stl)) |
+| **AITRIP ESP-WROOM-32** (`B08D5ZD528`) | 38-pin classic ESP32 DevKit (Bluetooth Classic + BLE + WiFi) |
+| **4× Smraza SG90 9G** (`B07L2SF3R4`) | Metal-gear micro servos (`4.8–6.0V`, `500–2500 µs` PWM) on GPIO `13, 14, 26, 27` |
+| **Hosyond 1.3" SH1106** (`B0C3L7N917`) | 128×64 I²C OLED (`0x3C`, `3–5V`), SDA = GPIO `21`, SCL = GPIO `22` |
+| **YELUFT 3.7V 2000mAh 1S LiPo** (`B0FPCWFFYB`) | JST 1.25mm plug, built-in protection PCB |
+| **TP4056 USB-C 5V 1A Charger** (`B08FSRV7GS`) | Dual-protection LiPo charger (`B+/B-` to LiPo, `OUT+/OUT-` to power switch) |
+| **EC Buying MT3608 2A Boost** (`B0GD7FG983`) | Boosts 1S LiPo to `5.0–5.1V` for ESP32 `VIN` & servos |
+| **HUAREW KCD1-101 Rocker Switch** (`B0B1J2PMNM`) | 2-pin SPST (`20A @ 12V DC`), snaps into the rear `19.5 × 13.4 mm` canopy cutout |
+| **ALLECIN Electrolytic Cap** (`B0C1VBXCQM`) | `470 µF 16V` or `1000 µF 10V/16V` across `MT3608 VOUT+/VOUT-` |
+| **8BitDo Micro** (`B0CDG2HKBF`) & **8BitDo 64** (`B0DKX7JZQD`) | Bluetooth gamepads locked 1-to-1 via `LOCKPAD` or `CONTROLLER_MAC` |
+| **3D-printed body, legs, feet & OLED bumper** | Kid-proof reinforced set below (original stock plate kept in [`stl_files/AlbertMicro.stl`](stl_files/AlbertMicro.stl)) |
 
 ### 3D Printing (Kid-Proof Reinforced Parts)
 
@@ -67,6 +71,8 @@ TP4056 OUT+ -> Power Switch -> 5V Boost Converter (set to 5.0V–5.2V) -> ESP32 
 ```
 
 > ⚠️ **Important power notes:**
+> - **Set MT3608 `VOUT` to `5.0–5.1V` with a multimeter BEFORE connecting the ESP32 or servos** (fresh boards often arrive set to 12–28V and can take 10–15 turns to drop; dab hot glue or nail polish on the brass screw once tuned).
+> - **Observe capacitor polarity:** connect the striped side (shorter leg) of the `470–1000 µF` cap to `VOUT-` / `GND` and the longer leg to `VOUT+` (`5V`).
 > - **Check JST 1.25mm polarity** on the YELUFT LiPo before soldering to TP4056 `B+/B-`.
 > - **Use a 5V boost converter** (do not feed raw 3.7V directly into ESP32 `VIN` or the 4.8–6.0V Smraza SG90s, or the ESP32 will brown out under load).
 > - **Turn the power switch OFF while charging** via TP4056 USB-C (TP4056 does not support load sharing).
@@ -76,7 +82,7 @@ TP4056 OUT+ -> Power Switch -> 5V Boost Converter (set to 5.0V–5.2V) -> ESP32 
 
 > The exact leg-to-servo mapping depends on how you assemble the body. If a
 > command makes it walk backwards or crab sideways, swap the servo connectors
-> or tweak the `ampScale[]` arrays in the `loop()` switch statement.
+> or tweak the `GAIT_*[]` scale arrays near the top of `AlbertMicro.ino`.
 
 ---
 
@@ -232,10 +238,11 @@ thunderstorm** (anything else falls back to a cloud).
 | Symptom | Likely cause / fix |
 |---|---|
 | Blank OLED | Check I²C wiring and address (`0x3C`), and SDA/SCL pins (21/22) |
-| `WiFi failed — continuing offline` | Wrong SSID/password, or 5 GHz-only network (ESP32 needs 2.4 GHz) |
+| `WiFi stays offline` in `STATUS` | Wrong SSID/password, or 5 GHz-only network (ESP32 needs 2.4 GHz) |
 | Weather stays `pending` / `--C` | Check WiFi internet access, or set `WEATHER_LAT`/`WEATHER_LON` manually in `secrets.h` |
-| Servos jitter / browns out | Power servos from a separate 5 V supply with common ground |
-| Robot walks wrong direction | Swap servo connectors or invert the relevant `ampScale[]` signs |
+| Servos jitter / browns out | Confirm MT3608 `VOUT` is `5.0–5.1V` and `470–1000 µF` cap is across `VOUT+/VOUT-` |
+| Robot walks wrong direction | Swap servo connectors or invert the relevant `GAIT_*[]` signs |
+| Gamepad won't pair / button mismatch | Set controller to `S` or `D` mode, check `STATUS` / `UNLOCKPAD`, or toggle `PADDEBUG` in Serial Monitor |
 
 ---
 

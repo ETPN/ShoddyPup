@@ -830,7 +830,13 @@ void resetTuning() {
   gaitAmplitude = AMPLITUDE;
 
   if (prefs.begin("albert", false)) {
-    prefs.clear();
+    for (int i = 0; i < NUM_SERVOS; i++) {
+      char key[8];
+      snprintf(key, sizeof(key), "trim%d", i);
+      prefs.remove(key);
+    }
+    prefs.remove("speed");
+    prefs.remove("amp");
     prefs.end();
   }
   replyLine("Tuning reset to defaults");

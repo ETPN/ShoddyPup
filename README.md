@@ -30,10 +30,10 @@ USB Serial Monitor.
 | **4× Smraza SG90 9G** (`B07L2SF3R4`) | Metal-gear micro servos (`4.8–6.0V`, `500–2500 µs` PWM) on GPIO `13, 14, 26, 27` |
 | **Hosyond 1.3" SH1106** (`B0C3L7N917`) | 128×64 I²C OLED (`0x3C`, `3–5V`), SDA = GPIO `21`, SCL = GPIO `22` |
 | **YELUFT 3.7V 2000mAh 1S LiPo** (`B0FPCWFFYB`) | JST 1.25mm plug, built-in protection PCB |
-| **Type-C USB 5V 2A Step-Up Charger+Boost** *(delivered black board, 4.2V/4.35V)* / **TP4056** (`B08FSRV7GS`) | Rear-left `18.5 × 27.5 mm` cradle fits either board aligned to the rear USB-C cutout. The delivered combo board can drive 5V directly *or* pair with the MT3608 if its auto-sleep triggers during `REST`. |
-| **EC Buying MT3608 2A Boost** (`B0GD7FG983`) | Boosts 1S LiPo to `5.0–5.1V` for ESP32 `VIN` & servos (`UpperDeck` right bay, `18.0 × 38.5 mm`) |
-| **HUAREW KCD1-101 Rocker Switch** (`B0B1J2PMNM`) | 2-pin SPST (`20A @ 12V DC`), mounts **vertically** (`13.4 × 19.5 mm`) in the rear-right canopy cutout (`ON` = up, `OFF` = down) |
-| **ALLECIN Electrolytic Cap** (`B0C1VBXCQM`) | `470 µF 16V` (`Ø8 × 12 mm`) or `1000 µF 16V` (`Ø10 × 17 mm`) across `5V/GND` (`LowerTray` front-right cradle) |
+| **Type-C USB 5V 2A Step-Up Charger+Boost** *(delivered black board, 4.2V/4.35V)* / **TP4056** (`B08FSRV7GS`) | Rear-right `18.5 × 27.5 mm` cradle (upright from behind; left in upside-down rear slicer view) fits either board aligned to the rear USB-C cutout. The delivered combo board can drive 5V directly *or* pair with the MT3608 if its auto-sleep triggers during `REST`. |
+| **EC Buying MT3608 2A Boost** (`B0GD7FG983`) | Boosts 1S LiPo to `5.0–5.1V` for ESP32 `VIN` & servos (`UpperDeck` front-left bay, `18.0 × 38.5 mm`) |
+| **HUAREW KCD1-101 Rocker Switch** (`B0B1J2PMNM`) | 2-pin SPST (`20A @ 12V DC`), mounts **vertically** (`13.4 × 19.5 mm`) in the rear-left canopy cutout upright from behind (right in upside-down rear slicer view; `ON` = up, `OFF` = down) |
+| **ALLECIN Electrolytic Cap** (`B0C1VBXCQM`) | `470 µF 16V` (`Ø8 × 12 mm`) or `1000 µF 16V` (`Ø10 × 17 mm`) across `5V/GND` (`LowerTray` front-left cradle) |
 | **LONELY BINARY DuPont Jumpers & GELRHONR 1-to-3 Splitters** | `20 cm` M-M / M-F / F-F jumpers for wiring (with `15 mm` overhead clearance above ESP32) + 3-pin female splitters for `5V`/`GND` bus distribution |
 | **8BitDo Micro** (`B0CDG2HKBF`) & **8BitDo 64** (`B0DKX7JZQD`) | Bluetooth gamepads locked 1-to-1 via `LOCKPAD` or `CONTROLLER_MAC` |
 | **3D-printed body, legs, feet, trays & OLED bumper** | Kid-proof reinforced 6-file set below (original stock plate kept in [`stl_files/AlbertMicro.stl`](stl_files/AlbertMicro.stl)) |
@@ -46,33 +46,33 @@ Print these **6 files at 100% scale** (recommended: **PETG** or **PLA+**, **4–
 
 - [`stl_files/AlbertMicro_TallBody.stl`](stl_files/AlbertMicro_TallBody.stl) — `56.4 mm` tall reinforced canopy (`57.8 × 74.0 × 56.4 mm`, **`2.4 mm` thick walls/roof**) with **`15 mm` DuPont jumper headroom**, side-by-side rear cutouts (**`13.0 × 7.8 mm` USB-C charging port** + **`13.4 × 19.5 mm` vertical KCD1-101 switch** separated by an `11.55 mm` solid bridge), a centered **`13.6 × 10.0 mm` front OLED 4-pin header pass-through window** (old upper forehead slit sealed solid), and two vertical front snap-on clip rails (print flat on roof, no supports).
 - [`stl_files/AlbertMicro_OLEDBumper.stl`](stl_files/AlbertMicro_OLEDBumper.stl) — redesigned clip-on bezel (`46.6 × 39.0 × 10.2 mm`) for the Hosyond 1.3" SH1106 OLED (`35.5 × 33.7 mm` PCB) with a **smooth widened `36.4 × 34.6 × 4.2 mm` slip-in pocket** (no internal blocking ridges), a `31.4 × 18.6 mm` viewing window aligned to the active glass area, `2.4 mm` recessed glass protection, a `16.0 mm` top wire notch, and **top rail end-stop bars** so the rear 4-pin header lines up dead-center with the front canopy window (a dab of hot glue or CA glue is still optional for drop-proofing; print flat on its face, no supports).
-- [`stl_files/AlbertMicro_LowerTray.stl`](stl_files/AlbertMicro_LowerTray.stl) — support-free internal floor tray (`52.2 × 65.2 × 13.5 mm`) resting on the baseplate top deck. Holds the **YELUFT 103450 LiPo** (low CG, zip-tie/velcro side notches, rear JST exit) and **470/1000 µF capacitor** (front-right, notched lead exits), with a rear servo-cable pass-through hole, right-mid wire slack chase, complete **KCD1-101 switch keep-out**, and **3 locating tabs** for the upper deck (print flat, zero supports).
-- [`stl_files/AlbertMicro_UpperDeck.stl`](stl_files/AlbertMicro_UpperDeck.stl) — support-free internal mid-deck (`52.2 × 65.2 × 12.5 mm`) that drops onto the `LowerTray` tabs. Holds the **USB-C charger/boost** (aligned dead-center with the rear USB-C cutout), **MT3608 boost** (front-right, directly above the cap bay), and **4 elevated corner L-towers** suspending the **AITRIP 38-pin ESP-WROOM-32** **pins-UP** with clear wire-riser slots and full `KCD1-101` switch clearance (print flat, zero supports).
+- [`stl_files/AlbertMicro_LowerTray.stl`](stl_files/AlbertMicro_LowerTray.stl) — support-free internal floor tray (`52.2 × 65.2 × 13.5 mm`) resting on the baseplate top deck. Holds the **YELUFT 103450 LiPo** (right side upright from behind; low CG, zip-tie/velcro side notches, rear JST exit) and **470/1000 µF capacitor** (front-left, notched lead exits), with a rear servo-cable pass-through hole, left-mid wire slack chase, complete **KCD1-101 switch keep-out**, and **3 locating tabs** for the upper deck (print flat, zero supports).
+- [`stl_files/AlbertMicro_UpperDeck.stl`](stl_files/AlbertMicro_UpperDeck.stl) — support-free internal mid-deck (`52.2 × 65.2 × 12.5 mm`) that drops onto the `LowerTray` tabs. Holds the **USB-C charger/boost** (rear-right upright from behind, aligned dead-center with the rear USB-C cutout), **MT3608 boost** (front-left, directly above the cap bay), and **4 elevated corner L-towers** suspending the **AITRIP 38-pin ESP-WROOM-32** **pins-UP** with clear wire-riser slots and full `KCD1-101` switch clearance (print flat, zero supports).
 - [`stl_files/AlbertMicro_Reinforced_Baseplate.stl`](stl_files/AlbertMicro_Reinforced_Baseplate.stl) — servo baseplate with a **`4.0 mm` thick floor** (doubled from `2.0 mm`) while keeping all 8 servo mounts identical. *(Unchanged — reuse if already printed.)*
 - [`stl_files/AlbertMicro_Reinforced_Legs.stl`](stl_files/AlbertMicro_Reinforced_Legs.stl) — 4 legs + 4 feet thickened to **`6.2 mm`** (up from `4.6 mm`) with exact `2.0 mm` SG90 horn pockets. *(Unchanged — reuse if already printed.)*
 
 ### Internal Layout & Wire Routing (3-Tier Stack)
 
 ```
-TOP (ceiling at 54.0 mm inside)
-  Layer 3: AITRIP ESP-WROOM-32 (pins UP, USB at rear, antenna at front)
+TOP (ceiling at 54.0 mm inside — left/right as viewed upright from behind)
+  Layer 3: AITRIP ESP-WROOM-32 (pins UP, USB at rear, antenna at front, right side)
            - 4 corner L-towers hold PCB at H = 25.0..29.5 mm
            - 15 mm headroom above pins for LONELY BINARY DuPont plugs
   Layer 2: UpperDeck (H = 16.0..17.5 mm)
-           - Rear-left:  USB-C Charger/Boost (aligned with rear 13.0×7.8 mm cutout)
-           - Front-right: MT3608 Boost (above Cap bay; trimpot accessible!)
-           - Rear-right: Vertical KCD1-101 switch (cut out on BOTH trays)
+           - Rear-right: USB-C Charger/Boost (aligned with rear 13.0×7.8 mm cutout)
+           - Front-left: MT3608 Boost (above Cap bay; trimpot accessible!)
+           - Rear-left:  Vertical KCD1-101 switch (cut out on BOTH trays)
   Layer 1: LowerTray (H = 4.0..16.0 mm)
-           - Left:        YELUFT 3.7V 2000 mAh LiPo (103450, lowest CG)
-           - Front-right: 470 µF / 1000 µF Electrolytic Cap (leads notched up to MT3608)
+           - Right:      YELUFT 3.7V 2000 mAh LiPo (103450, lowest CG)
+           - Front-left: 470 µF / 1000 µF Electrolytic Cap (leads notched up to MT3608)
 BOTTOM:    4.0 mm Reinforced Baseplate + 4× Smraza SG90 servos underneath
 ```
 
 **Assembly & Wire Routing Order:**
 1. Mount the 4 SG90 servos under `AlbertMicro_Reinforced_Baseplate.stl` and feed their 4 leads up through the central baseplate opening.
-2. Drop `AlbertMicro_LowerTray.stl` on top, pulling the 4 servo leads up through the **rear servo pass-through slot** (`X = 19..32 mm`). Seat the **LiPo** (JST exiting rear) and **capacitor** (leads facing forward/up through the front-right slot).
-3. Snap the **KCD1-101 rocker switch** vertically into the rear-right canopy cutout (`ON` = up, `OFF` = down) with wires soldered/crimped first.
-4. Populate `AlbertMicro_UpperDeck.stl`: place the **USB-C charger/boost** in the rear-left bay (USB-C flush with the rear edge), **MT3608** in the front-right bay (dialed to `5.0–5.1V`!), and drop the deck onto the 3 `LowerTray` locating tabs while routing servo + LiPo leads up through the center and rear-right wire-riser slots.
+2. Drop `AlbertMicro_LowerTray.stl` on top, pulling the 4 servo leads up through the **rear servo pass-through slot** (`X = 21..34 mm`). Seat the **LiPo** (JST exiting rear) and **capacitor** (leads facing forward/up through the front-left slot).
+3. Snap the **KCD1-101 rocker switch** vertically into the rear-left canopy cutout (upright from behind; `ON` = up, `OFF` = down) with wires soldered/crimped first.
+4. Populate `AlbertMicro_UpperDeck.stl`: place the **USB-C charger/boost** in the rear-right bay (USB-C flush with the rear edge), **MT3608** in the front-left bay (dialed to `5.0–5.1V`!), and drop the deck onto the 3 `LowerTray` locating tabs while routing servo + LiPo leads up through the center and rear-left wire-riser slots.
 5. Seat the **ESP-WROOM-32** **pins-UP** onto the 4 corner L-towers, connect your DuPont jumpers and 1-to-3 splitters (`5V`/`GND`), slide the **Hosyond 1.3" OLED** into `AlbertMicro_OLEDBumper.stl`, clip it onto the front rails (pre-soldered 4-pin header passes straight through the front window), and plug `VCC/GND/SDA/SCL` onto the ESP32 headers.
 
 ### Wiring summary

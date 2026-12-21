@@ -80,31 +80,36 @@ BOTTOM:    4.0 mm Reinforced Baseplate + 4× Smraza SG90 servos underneath
 ```
 OLED  SDA  -> GPIO 21
 OLED  SCL  -> GPIO 22
-OLED  VCC  -> 3V3
-OLED  GND  -> GND
+OLED  VCC  -> Switched 5V bus (after KCD1-101 switch; 3V3 also works — SH1106 has an onboard 3.3V regulator)
+OLED  GND  -> common GND
 
 Servo 0 -> GPIO 13   (front-left)
 Servo 1 -> GPIO 14   (front-right)
 Servo 2 -> GPIO 26   (back-left)
 Servo 3 -> GPIO 27   (back-right)
-Servo VCC -> 5V (from 5V boost converter)
+Servo VCC -> Switched 5V bus (from B0GCWKHQH3 5V OUT or MT3608)
 Servo GND -> common GND with ESP32
 ```
 
-### Power wiring (1S LiPo + TP4056)
+### Power wiring (1S LiPo + B0GCWKHQH3 USB-C 5V 2A Charger+Boost)
 
 ```
-LiPo (+/-) -> TP4056 (B+/B-)
-TP4056 OUT+ -> Power Switch -> 5V Boost Converter (set to 5.0V–5.2V) -> ESP32 VIN & Servo VCC
-                                                                    (+ 470–1000 µF cap across 5V/GND)
+YELUFT LiPo (+/-) -> B0GCWKHQH3 (B+ / B-)   [USB-C charges battery here]
+B0GCWKHQH3 5V OUT+ -> KCD1-101 Power Switch -> Switched 5V Bus (+ 470–1000 µF cap across 5V / GND)
+                                                  ├─> ESP32 VIN / 5V
+                                                  ├─> 4× SG90 Servo VCC (via GELRHONR 1-to-3 splitters)
+                                                  └─> OLED VCC (Hosyond 1.3" SH1106, 3–5V safe)
 ```
+
+> *(Backup path if `B0GCWKHQH3` auto-sleep ever cuts out during low-power `REST`: wire `B0GCWKHQH3 B+` / `OUT+` → `KCD1-101 Switch` → `MT3608 VIN+` (dialed to `5.0–5.1V`) → Switched `5V` bus.)*
 
 > ⚠️ **Important power notes:**
-> - **Set MT3608 `VOUT` to `5.0–5.1V` with a multimeter BEFORE connecting the ESP32 or servos** (fresh boards often arrive set to 12–28V and can take 10–15 turns to drop; dab hot glue or nail polish on the brass screw once tuned).
-> - **Observe capacitor polarity:** connect the striped side (shorter leg) of the `470–1000 µF` cap to `VOUT-` / `GND` and the longer leg to `VOUT+` (`5V`).
-> - **Check JST 1.25mm polarity** on the YELUFT LiPo before soldering to TP4056 `B+/B-`.
+> - **Always wire OLED `VCC` *after* the KCD1-101 switch** (never straight to `B+`) so flipping the switch OFF cuts power to the screen too.
+> - **If using the backup MT3608 path, set `VOUT` to `5.0–5.1V` with a multimeter BEFORE connecting the ESP32, OLED, or servos** (fresh boards often arrive set to 12–28V and can take 10–15 turns to drop; dab hot glue or nail polish on the brass screw once tuned).
+> - **Observe capacitor polarity:** connect the striped side (shorter leg) of the `470–1000 µF` cap to `GND` and the longer leg to Switched `5V`.
+> - **Check JST 1.25mm polarity** on the YELUFT LiPo before soldering to `B+/B-`.
 > - **Use a 5V boost converter** (do not feed raw 3.7V directly into ESP32 `VIN` or the 4.8–6.0V Smraza SG90s, or the ESP32 will brown out under load).
-> - **Turn the power switch OFF while charging** via TP4056 USB-C (TP4056 does not support load sharing).
+> - **Flip the power switch OFF while charging** if using a plain TP4056 (no load sharing); the `B0GCWKHQH3` supports simultaneous charge + 5V output.
 > - The firmware automatically enters `REST` (detaching servos and dimming the OLED) after **3 minutes idle**. Optionally wire two `100 kΩ` resistors from `BAT+` to `GPIO 34` and `GND` and set `BATTERY_ADC_PIN 34` in `AlbertMicro.ino` for low-battery auto-`REST` at `3.30V`.
 
 > ⚠️ On a classic ESP-WROOM-32, **do not** use GPIO `8/9` (internal flash) or `1/3` (USB Serial).
